@@ -35,13 +35,10 @@ class MultinomialNaiveBayes:
                 self.word_counts[word][label] += 1 
                 self.total_words[label] += 1
                 #self.vocab.add(word)
-        
+            
 
         #self.vocab = set(word for word_counts in self.word_counts.values() for word in word_counts.keys())
-        for word_counts_per_class in self.word_counts.values():
-            self.vocab.update(word_counts_per_class.keys())
-
-        self.vocab = sorted(list(self.vocab)) # convert set to list and sort it
+        self.vocab = sorted(list(self.word_counts.keys())) # convert set to list and sort it
         
         # Get total no. of documents and vocabulary size
         # Sort vocabulary for consistency
@@ -80,7 +77,7 @@ class MultinomialNaiveBayes:
     def predict_proba(self, text):
         words = self.tokenize(text)
         scores = {}
-        
+        print("Words:", [words])
         for c in self.class_counts:
             if c in self.priors:
                 score = math.log(self.priors[c])
@@ -98,9 +95,10 @@ class MultinomialNaiveBayes:
             max_score = max(scores.values())
             exp_scores = {c: math.exp(s - max_score) for c, s in scores.items()}
             total = sum(exp_scores.values())
-            print("Score:", [exp_scores])
+            ans ={ c: s/total for c, s in exp_scores.items()}
+            print("Score:", [max_score, ans])
             return {c: s/total for c, s in exp_scores.items()}
-            #return max(scores, key=scores.get), scores
+            # return max(scores, key=scores.get), scores
         else:   
             return None, {}
     
@@ -108,6 +106,7 @@ class MultinomialNaiveBayes:
     # Return class with highest probability
     def predict(self, text):
         probs = self.predict_proba(text)
+        # print("Probs:", probs)
         return max(probs.items(), key=lambda x: x[1])[0] #Anonymous function to get probability value from (class, prob) pair
     
     # Convert model attributes to regular Python Objects
