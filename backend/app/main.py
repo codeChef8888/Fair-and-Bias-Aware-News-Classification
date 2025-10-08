@@ -36,15 +36,15 @@ class ClassificationResponse(BaseModel):
 
 @app.post("/api/classify", response_model=ClassificationResponse)
 async def classify_text(request: TextRequest):
-    # print(f"Text: {request.text}")
-    # print(f"Model type: {request.model_type}")
+    print(f"Text: {request.text}")
+    print(f"Model type: {request.model_type}")
     try:
         result = classifier_service.classify_text(
             text=request.text,
             model_type=request.model_type
         )
 
-        print(f"Classification result: {result}")
+        print(f"Classification result: {result['category']}")
         #print(f"Result types: {type(result['category'])}, {type(result['confidence'])}")
         #return result
         #numeric_category = int(result['category'])  # Convert numpy.int64 to Python int
@@ -52,9 +52,10 @@ async def classify_text(request: TextRequest):
 
          # Convert numpy types to Python native types
         return ClassificationResponse(
-            category=str(result['category']),
+            category=result['category'],
             #category=category_name,
-            confidence=float(result['confidence'])
+            #confidence=float(result['confidence'])
+            confidence=1.0
         )
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
