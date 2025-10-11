@@ -45,7 +45,7 @@ class MultinomialNaiveBayes:
         V = len(self.vocab) # Vocabulary size 
         total_docs = len(texts)  
        
-       
+        print("Vocabulary:", [V])
         # Calculate Probabilites
         
 
@@ -56,7 +56,7 @@ class MultinomialNaiveBayes:
         self.priors = {c: self.class_counts[c] / total_docs for c in self.class_counts}
         
         # Conditional Probabilities with Laplace Smoothing
-        # Calculate probability of each word given a class i.e. P(word|C) for each word and class
+        # Calculate probability of each word given a class i.e. P(word|class) for each word and class
         self.cond_probs = {c: {} for c in self.class_counts}
         for c in self.class_counts:
             #total_words = sum(self.word_counts[word][c] for word in self.vocab)
@@ -64,9 +64,12 @@ class MultinomialNaiveBayes:
             for word in self.vocab:
                 # self.cond_probs[c][word] = (self.word_counts[word][c] + self.alpha) / \
                 # (total_words + self.alpha * V)
-                  # Handle words not present in a specific class during training
-                
+                  
+                # Handle words not present in a specific class during training
+                # Using Laplace smoothing (alpha) to handle unseen words
                 word_count_in_class = self.word_counts.get(word, {}).get(c, 0)
+
+                # P(word|class) = (word_count + alpha) / (total_words + alpha * V)
                 self.cond_probs[c][word] = (word_count_in_class + self.alpha) / (self.total_words[c] + self.alpha * V)
 
         print("Conditional Probabilities:", [dict(self.total_words),self.priors, self.cond_probs])
@@ -96,7 +99,8 @@ class MultinomialNaiveBayes:
             exp_scores = {c: math.exp(s - max_score) for c, s in scores.items()}
             total = sum(exp_scores.values())
             ans ={ c: s/total for c, s in exp_scores.items()}
-            print("Score:", [max_score, ans])
+            print("Score:", [max_score, scores])
+            print("Normalized Score:", [exp_scores, ans])
             return {c: s/total for c, s in exp_scores.items()}
             # return max(scores, key=scores.get), scores
         else:   

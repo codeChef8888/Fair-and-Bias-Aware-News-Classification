@@ -26,17 +26,17 @@ class ClassifierService:
             raise ValueError(f"Unknown model type: {model_type}")
             
         model = self.models[model_type]
-        # probs = model.predict_proba(text)
+        probs = model.predict_proba(text)
         label = model.predict(text)
-        # confidence = max(probs.values())
-        print("Prob & Label", label)
+        confidence = max(probs.values())
+        print("Prob & Label", [label, confidence])
         
 
             
         return {
             "category": label,
             # "probabilities": probs,
-            # "confidence": confidence
+            "confidence": confidence
         }
 
     

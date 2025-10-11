@@ -54,8 +54,7 @@ async def classify_text(request: TextRequest):
         return ClassificationResponse(
             category=result['category'],
             #category=category_name,
-            #confidence=float(result['confidence'])
-            confidence=1.0
+            confidence=float(result['confidence'])
         )
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
