@@ -1,5 +1,22 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## Frontend: Next.js
+
+### Overview
+
+The frontend is built using Next.js, a React framework that enables several features, including server-side rendering and generating static websites.
+
+### Features
+
+- **User Interface**: Provides a simple form for users to input text and receive classification results.
+- **API Integration**: Connects to the FastAPI backend to send text for classification and display results.
+
+### Key Files
+
+- `frontend/src/app/page.tsx`: Main page component for the application.
+- `frontend/src/components/ClassifierForm/index.tsx`: Component for the classification form.
+- `frontend/src/services/api.ts`: Service for making API requests to the backend.
+
 ## Getting Started
 
 First, run the development server:
