@@ -5,13 +5,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from .services.classifier_service import ClassifierService
 
-CATEGORY_MAPPINGS = {
-    0: "Computer Graphics",
-    1: "Religion",
-    2: "Science & Space",
-    3: "Atheism"
-}
-
 app = FastAPI()
 
 # Configure CORS
@@ -28,7 +21,7 @@ classifier_service = ClassifierService()
 
 class TextRequest(BaseModel):
     text: str
-    model_type: str = "naive_bayes"
+    model_type: str = "scratch_naive_bayes"
 
 class ClassificationResponse(BaseModel):
     category: str

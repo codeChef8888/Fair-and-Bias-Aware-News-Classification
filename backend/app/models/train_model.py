@@ -44,7 +44,7 @@ def train_and_save_model():
     os.makedirs('models', exist_ok=True)
     
     # Save the trained model
-    model.save('models/naive_bayes_model.pkl')
+    model.save('models/scratch_naive_bayes_model.pkl')
     
     return model
 

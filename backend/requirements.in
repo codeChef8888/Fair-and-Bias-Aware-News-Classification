@@ -4,3 +4,8 @@ pydantic
 scikit-learn
 pandas
 numpy
+nltk
+kagglehub
+matplotlib
+seaborn
+tqdm

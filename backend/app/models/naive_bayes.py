@@ -45,7 +45,7 @@ class MultinomialNaiveBayes:
         V = len(self.vocab) # Vocabulary size 
         total_docs = len(texts)  
        
-        print("Vocabulary:", [V])
+        #print("Vocabulary:", [V])
         # Calculate Probabilites
         
 
@@ -72,7 +72,7 @@ class MultinomialNaiveBayes:
                 # P(word|class) = (word_count + alpha) / (total_words + alpha * V)
                 self.cond_probs[c][word] = (word_count_in_class + self.alpha) / (self.total_words[c] + self.alpha * V)
 
-        print("Conditional Probabilities:", [dict(self.total_words),self.priors, self.cond_probs])
+       # print("Conditional Probabilities:", [dict(self.total_words),self.priors, self.cond_probs])
     
     # Calculate log probabilites for each class
     # Start with log prior
@@ -80,7 +80,7 @@ class MultinomialNaiveBayes:
     def predict_proba(self, text):
         words = self.tokenize(text)
         scores = {}
-        print("Words:", [words])
+        #print("Words:", [words])
         for c in self.class_counts:
             if c in self.priors:
                 score = math.log(self.priors[c])
@@ -99,8 +99,8 @@ class MultinomialNaiveBayes:
             exp_scores = {c: math.exp(s - max_score) for c, s in scores.items()}
             total = sum(exp_scores.values())
             ans ={ c: s/total for c, s in exp_scores.items()}
-            print("Score:", [max_score, scores])
-            print("Normalized Score:", [exp_scores, ans])
+            #print("Score:", [max_score, scores])
+            #print("Normalized Score:", [exp_scores, ans])
             return {c: s/total for c, s in exp_scores.items()}
             # return max(scores, key=scores.get), scores
         else:   
