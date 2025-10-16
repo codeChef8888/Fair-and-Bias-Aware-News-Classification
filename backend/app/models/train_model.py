@@ -1,51 +1,75 @@
 # backend/app/models/train_model.py
 
-from sklearn.datasets import fetch_20newsgroups
-from sklearn.model_selection import train_test_split
-from app.models.naive_bayes import MultinomialNaiveBayes
 import pandas as pd
-import numpy as np
+from sklearn.model_selection import train_test_split
+from .naive_bayes import MultinomialNaiveBayes
+from ..utils.text_processing import TextPreprocessor
 import os
-from typing import Tuple, List
+from pathlib import Path
+import logging
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 def train_and_save_model():
-    # Get the data
-    categories = ['alt.atheism', 'talk.religion.misc', 'comp.graphics', 'sci.space']
-    twenty_train = fetch_20newsgroups(
-        subset='all', 
-        categories=categories, 
-        shuffle=True,
-        random_state=42,
-        #remove=('headers', 'footers', 'quotes')  # Remove metadata to focus on content
-    )
-
-    df = pd.DataFrame({
-        'text': twenty_train.data,
-        'label': twenty_train.target
-    })
+    logger.info("Starting model training process...")
     
-    df['label'] = df['label'].apply(lambda x: twenty_train.target_names[x])
-
-    X = df['text']
-    Y = df['label']
-
-    X_train, X_test, y_train, y_test = train_test_split(X, Y, test_size=0.2, random_state=42)   
-
-    print(f"Shape of X_train: {X_train.shape}")
-    print(f"Shape of X_test: {X_test.shape}")
-    print(f"Shape of y_train: {y_train.shape}")
-    print(f"Shape of y_test: {y_test.shape}")
+    # Get absolute paths
+    current_file = Path(__file__).resolve()
+    backend_dir = current_file.parent.parent.parent
+    
+    # Construct paths
+    dataset_path = backend_dir / 'datasets' / 'combined_news_dataset_V2.csv'
+    models_dir = backend_dir / 'models'
+    
+    # Check if dataset exists
+    if not dataset_path.exists():
+        logger.error(f"Dataset not found at {dataset_path}")
+        raise FileNotFoundError(f"Dataset not found at {dataset_path}")
+    
+    # Load dataset
+    try:
+        logger.info("Loading dataset...")
+        df = pd.read_csv(str(dataset_path), encoding='utf-8')
+        logger.info(f"Dataset loaded successfully with {len(df)} rows")
+    except Exception as e:
+        logger.error(f"Error loading dataset: {str(e)}")
+        raise
+    
+    # Remove WORLD category if needed
+    df = df[df['category'] != 'WORLD']
+    
+    # Initialize text preprocessor
+    preprocessor = TextPreprocessor()
+    
+    # Preprocess the text
+    print("Preprocessing text data...")
+    df['processed_text'] = df['combined_text'].apply(preprocessor.preprocess_text)
+    
+    # Prepare the data
+    X = df['processed_text']
+    y = df['category']
+    
+    # Split the data
+    X_train, X_test, y_train, y_test = train_test_split(
+        X, y, test_size=0.2, random_state=42, stratify=y
+    )
+    
+    print(f"Training data shape: {X_train.shape}")
+    print(f"Testing data shape: {X_test.shape}")
+    
     # Train the model
     model = MultinomialNaiveBayes()
-    # Use target directly instead of trying to index target_names
     model.fit(X_train, y_train)
     
     # Create models directory if it doesn't exist
-    os.makedirs('models', exist_ok=True)
+    models_dir.mkdir(exist_ok=True)
     
     # Save the trained model
-    model.save('models/scratch_naive_bayes_model.pkl')
+    model_path = models_dir / 'scratch_naive_bayes_model.pkl'
+    model.save(str(model_path))
     
+    logger.info("Training process completed successfully")
     return model
 
 if __name__ == "__main__":
