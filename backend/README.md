@@ -10,6 +10,12 @@ The backend is built using FastAPI, a modern, fast (high-performance) web framew
 - **Model Training**: Includes a script to train the model using the 20 Newsgroups dataset.
 - **API Endpoints**: Provides an endpoint to classify text and return the predicted category and confidence score.
 
+"""
+Two implementations available:
+1. Scratch Naive Bayes: Custom implementation for learning purposes
+2. Scikit-learn Naive Bayes: Production-ready implementation with optimized performance
+"""
+
 ### Setup
 
 1. **Install Dependencies**: Use `pip` to install the required packages listed in `requirements.txt`.

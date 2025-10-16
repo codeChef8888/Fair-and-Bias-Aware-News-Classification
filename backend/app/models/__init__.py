@@ -1,1 +1,2 @@
 from .naive_bayes import MultinomialNaiveBayes
+from .sk_learn_naive_bayes import SklearnNaiveBayes
