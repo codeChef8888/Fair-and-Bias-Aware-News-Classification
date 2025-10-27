@@ -1,5 +1,6 @@
 # backend/app/services/classifier_service.py
 
+import pickle
 from ..models.naive_bayes import MultinomialNaiveBayes
 from ..models.sk_learn_naive_bayes import SklearnNaiveBayes
 from ..utils.text_processing import TextPreprocessor
@@ -43,7 +44,40 @@ class ClassifierService:
                 str(sklearn_model_path),
                 str(sklearn_vectorizer_path)
             )
-            
+        
+        # Load Logistic Regression model
+        logistic_regression_model_path = models_dir / 'logistic_regression.pkl'
+        # Load Logistic Regression
+        if os.path.exists(logistic_regression_model_path):
+            with open(logistic_regression_model_path, 'rb') as f:
+                logistic_data = pickle.load(f)
+                self.models['logistic_regression'] = logistic_data
+                print("✅ Logistic Regression model loaded with classes:", logistic_data['model'].classes_)
+        
+        # Load Logistic Regression (Sk Learn) model
+        logistic_regression_sklearn_model_path = models_dir / 'logistic_regression_sklearn.pkl'
+        if os.path.exists(logistic_regression_sklearn_model_path):
+            with open(logistic_regression_sklearn_model_path, 'rb') as f:
+                logistic_sklearn_data = pickle.load(f)
+                self.models['logistic_regression_sklearn'] = logistic_sklearn_data
+                print("✅ Logistic Regression (Sk_Learn) model loaded with classes:", logistic_sklearn_data['model'].classes_)
+        
+        # Load SVM Linear model
+        svm_linear_model_path = models_dir / 'svm_linear.pkl'
+        if os.path.exists(svm_linear_model_path):
+            with open(svm_linear_model_path, 'rb') as f:
+                svm_data = pickle.load(f)
+                self.models['svm_linear'] = svm_data
+                print("✅ SVM Linear model loaded with classes:", svm_data['model'].classes_)
+        
+        # Load SVM Linear (Sk_Learn) model
+        svm_linear_sklearn_model_path = models_dir / 'svm_linear_sklearn.pkl'
+        if os.path.exists(svm_linear_sklearn_model_path):
+            with open(svm_linear_sklearn_model_path, 'rb') as f:
+                svm_sklearn_data = pickle.load(f)
+                self.models['svm_linear_sklearn'] = svm_sklearn_data
+                print("✅ SVM Linear (Sk_Learn) model loaded with classes:", svm_sklearn_data['model'].classes_)
+
         if not self.models:
             raise RuntimeError(
                 "No trained models found. Please run training scripts first:\n"
@@ -102,21 +136,121 @@ class ClassifierService:
                     "probabilities": probs,
                     "model_type": model_type
                 }
-                
-            else:  # sklearn_naive_bayes
-                prediction = model.predict([processed_text])
-                probabilities = model.predict_proba([processed_text])
-                print("Probabilities:", prediction[0])
+            
+            elif model_type == 'svm_linear':
+                model_data = self.models['svm_linear']  # dict with 'model', 'preprocessor', optional 'svd'
+
+                # Transform text
+                x_vec = model_data['preprocessor'].transform([text])
+
+                # Apply SVD if exists
+                if 'svd' in model_data:
+                    x_vec = model_data['svd'].transform(x_vec)
+
+                # Predict
+                label = model_data['model'].predict(x_vec)
+                prob_array = model_data['model'].predict_proba(x_vec)[0]
+
+                # Map classes to probabilities
+                classes = model_data['model'].classes_
+                prob_dict = {str(cls): float(p) for cls, p in zip(classes, prob_array)}
+
+                # Top category and confidence
+                category = str(label[0])
+                confidence = prob_dict.get(category, 0.0)
+                print('prob dict', prob_dict)
                 return {
-                    "category": prediction[0],
-                    "confidence": float(max(probabilities[0])),
-                    "probabilities": dict(zip(model.model.classes_, probabilities[0])),
+                    "category": category,
+                    "confidence": confidence,
+                    "probabilities": prob_dict,
+                    "model_type": model_type
+                }
+            
+            elif model_type == 'svm_linear_sklearn':
+                model_data = self.models['svm_linear_sklearn']  # dict with 'model', 'preprocessor', optional 'svd'
+
+                # Transform text
+                x_vec = model_data['preprocessor'].transform([text])
+
+                # Apply SVD if exists
+                if 'svd' in model_data:
+                    x_vec = model_data['svd'].transform(x_vec)
+
+                # Predict
+                label = model_data['model'].predict(x_vec)
+                prob_array = model_data['model'].predict_proba(x_vec)[0]
+
+                # Map classes to probabilities
+                classes = model_data['model'].classes_
+                prob_dict = {str(cls): float(p) for cls, p in zip(classes, prob_array)}
+
+                # Top category and confidence
+                category = str(label[0])
+                confidence = prob_dict.get(category, 0.0)
+                print('prob dict', prob_dict)
+                return {
+                    "category": category,
+                    "confidence": confidence,
+                    "probabilities": prob_dict,
+                    "model_type": model_type
+                }
+
+            elif model_type == 'logistic_regression':
+                model_data = self.models['logistic_regression']  # dict with 'model' and 'preprocessor'
+                x_vec = model_data['preprocessor'].transform([text])
+                if model_data.get('svd') is not None:
+                    x_vec = model_data['svd'].transform(x_vec)
+    
+                label = model_data['model'].predict(x_vec)
+                prob_array = model_data['model'].predict_proba(x_vec)[0]
+                classes = model_data['model'].classes_
+
+                prob_dict = {str(cls): float(p) for cls, p in zip(classes, prob_array)}
+                category = str(label[0])
+                confidence = prob_dict.get(category, 0.0)
+                print(prob_dict)
+
+                return {
+                    "category": category,
+                    "confidence": confidence,
+                    "probabilities": prob_dict,
+                    "model_type": model_type
+                }   
+            
+            elif model_type == 'logistic_regression_sklearn':
+                model_data = self.models['logistic_regression_sklearn']  # dict with 'model' and 'preprocessor'
+                x_vec = model_data['preprocessor'].transform([text])
+                if model_data.get('svd') is not None:
+                    x_vec = model_data['svd'].transform(x_vec)
+    
+                label = model_data['model'].predict(x_vec)
+                prob_array = model_data['model'].predict_proba(x_vec)[0]
+                classes = model_data['model'].classes_
+
+                prob_dict = {str(cls): float(p) for cls, p in zip(classes, prob_array)}
+                category = str(label[0])
+                confidence = prob_dict.get(category, 0.0)
+                print(prob_dict)
+
+                return {
+                    "category": category,
+                    "confidence": confidence,
+                    "probabilities": prob_dict,
                     "model_type": model_type
                 }
                 
+        
+            # --- Scikit-learn Naive Bayes ---
+            else:
+                print("Scikit-learn Naive Bayes classification")
+                prediction = model.predict([processed_text])
+                probabilities = model.predict_proba([processed_text])[0]
+                return {
+                    "category": prediction[0],
+                    "confidence": float(max(probabilities)),
+                    "probabilities": dict(zip(model.model.classes_, probabilities)),
+                    "model_type": model_type
+                }
+        
         except Exception as e:
             raise RuntimeError(f"Error during classification with {model_type}: {str(e)}")
-
-
-    
-    

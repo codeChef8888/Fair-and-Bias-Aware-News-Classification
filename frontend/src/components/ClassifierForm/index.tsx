@@ -70,6 +70,10 @@ export default function ClassifierForm() {
               <option value="sklearn_naive_bayes">
                 Naive Bayes (Sk_Learn)
               </option>
+              <option value='logistic_regression'>Logistic Regression (Scartch)</option>
+              <option value='logistic_regression_sklearn'>Logistic Regression (Sk_Learn)</option>
+              <option value='svm_linear'>SVM Linear (Scartch)</option>
+              <option value='svm_linear_sklearn'>SVM Linear (Sk_Learn)</option>
 
               {/* Add other model options here */}
             </select>
