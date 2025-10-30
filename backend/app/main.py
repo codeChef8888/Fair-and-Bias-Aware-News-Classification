@@ -27,6 +27,14 @@ class ClassificationResponse(BaseModel):
     category: str
     confidence: float
 
+class BiasRequest(BaseModel):
+    text: str
+
+class BiasResponse(BaseModel):
+    prediction: str
+    confidence: float
+    probabilities: dict
+
 @app.post("/api/classify", response_model=ClassificationResponse)
 async def classify_text(request: TextRequest):
     print(f"Text: {request.text}")
@@ -48,6 +56,20 @@ async def classify_text(request: TextRequest):
             category=result['category'],
             #category=category_name,
             confidence=float(result['confidence'])
+        )
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+@app.post("/api/detect-bias", response_model=BiasResponse)
+async def detect_bias(request: BiasRequest):
+    print(f"Analyzing text for bias: {request.text[:100]}...")
+    try:
+        result = classifier_service.detect_bias(text=request.text)
+        print(f"Bias detection result: {result['prediction']}")
+        return BiasResponse(
+            prediction=result['prediction'],
+            # confidence=float(result['confidence']),
+            # probabilities=result['probabilities']
         )
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
