@@ -7,6 +7,8 @@ from ..utils.text_processing import TextPreprocessor
 import os
 from pathlib import Path
 import os
+import tensorflow as tf
+from app.models.lstm_model import VectorizedLSTMCell
 
 class ClassifierService:
     def __init__(self):
@@ -77,6 +79,19 @@ class ClassifierService:
                 svm_sklearn_data = pickle.load(f)
                 self.models['svm_linear_sklearn'] = svm_sklearn_data
                 print("✅ SVM Linear (Sk_Learn) model loaded with classes:", svm_sklearn_data['model'].classes_)
+
+        # LSTM Custom model
+        lstm_custom_model_path = models_dir / 'saved_lstm_model.keras'
+        if lstm_custom_model_path.exists():
+                self.models['lstm_custom'] = tf.keras.models.load_model(str(lstm_custom_model_path))
+                vocab_path = models_dir / "vocab.npy"
+                classes_path = models_dir / "classes.npy"
+                if vocab_path.exists() and classes_path.exists():
+                    import numpy as np
+                    self.models['lstm_vocab'] = np.load(vocab_path, allow_pickle=True)
+                    self.models['lstm_classes'] = np.load(classes_path, allow_pickle=True)
+                    print("✅ LSTM Custom model loaded")
+
 
         if not self.models:
             raise RuntimeError(
@@ -238,6 +253,26 @@ class ClassifierService:
                     "probabilities": prob_dict,
                     "model_type": model_type
                 }
+            
+            elif model_type == 'lstm_custom':
+                from tensorflow.keras.layers import TextVectorization
+                import numpy as np
+
+                vectorizer = TextVectorization(max_tokens=len(self.models['lstm_vocab']),
+                                               output_sequence_length=60)
+                vectorizer.set_vocabulary(list(self.models['lstm_vocab']))
+                text = tf.strings.lower(text)
+                text = tf.strings.regex_replace(text, r'[^a-zA-Z0-9\s-]', '')
+                text = tf.strings.regex_replace(text, r'\s+', ' ')
+                text = tf.strings.strip(text)
+                x_vec = vectorizer([text])
+                pred_probs = model.predict(x_vec)[0]
+                classes = self.models['lstm_classes']
+                prob_dict = {str(cls): float(p) for cls, p in zip(classes, pred_probs)}
+                category = str(classes[np.argmax(pred_probs)])
+                confidence = float(max(pred_probs))
+                return {"category": category, "confidence": confidence, "probabilities": prob_dict, "model_type": model_type}
+
                 
         
             # --- Scikit-learn Naive Bayes ---

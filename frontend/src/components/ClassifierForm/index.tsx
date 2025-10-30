@@ -31,6 +31,7 @@ export default function ClassifierForm() {
     { value: "logistic_regression_sklearn", label: "Logistic Regression (Sklearn)" },
     { value: "svm_linear", label: "SVM Linear (Scratch)" },
     { value: "svm_linear_sklearn", label: "SVM Linear (Sklearn)" },
+    { value: "lstm_custom", label: "LSTM (Custom)" },
   ];
 
   const handleSubmit = async (e: React.FormEvent) => {
