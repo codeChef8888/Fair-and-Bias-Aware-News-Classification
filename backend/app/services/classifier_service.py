@@ -5,7 +5,13 @@ from ..models.sk_learn_naive_bayes import SklearnNaiveBayes
 from ..utils.text_processing import TextPreprocessor
 import os
 from pathlib import Path
-import os
+
+try:
+    from ..models.bilstm_model import BiLSTMClassifier
+    BILSTM_AVAILABLE = True
+except ImportError:
+    BILSTM_AVAILABLE = False
+    print("Warning: TensorFlow not available. BiLSTM model will be disabled.")
 
 class ClassifierService:
     def __init__(self):
@@ -43,6 +49,15 @@ class ClassifierService:
                 str(sklearn_model_path),
                 str(sklearn_vectorizer_path)
             )
+        
+        # Load BiLSTM implementation
+        if BILSTM_AVAILABLE:
+            bilstm_model_path = models_dir / 'bilstm_classification01'
+            if bilstm_model_path.exists():
+                try:
+                    self.models['bilstm'] = BiLSTMClassifier(str(bilstm_model_path))
+                except Exception as e:
+                    print(f"Warning: Failed to load BiLSTM model: {e}")
             
         if not self.models:
             raise RuntimeError(
@@ -69,7 +84,7 @@ class ClassifierService:
     #         "confidence": confidence
     #     }
     def classify_text(self, text: str, model_type: str = "sklearn_naive_bayes"):
-        """
+        """too
         Classify text using the specified model.
         
         Args:
@@ -103,7 +118,7 @@ class ClassifierService:
                     "model_type": model_type
                 }
                 
-            else:  # sklearn_naive_bayes
+            elif model_type == 'sklearn_naive_bayes':
                 prediction = model.predict([processed_text])
                 probabilities = model.predict_proba([processed_text])
                 print("Probabilities:", prediction[0])
@@ -111,6 +126,18 @@ class ClassifierService:
                     "category": prediction[0],
                     "confidence": float(max(probabilities[0])),
                     "probabilities": dict(zip(model.model.classes_, probabilities[0])),
+                    "model_type": model_type
+                }
+                
+            elif model_type == 'bilstm':
+                prediction = model.predict([text])[0]
+                probabilities = model.predict_proba([text])
+                confidence = max(probabilities.values())
+                
+                return {
+                    "category": prediction,
+                    "confidence": float(confidence),
+                    "probabilities": probabilities,
                     "model_type": model_type
                 }
                 

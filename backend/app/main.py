@@ -21,7 +21,7 @@ classifier_service = ClassifierService()
 
 class TextRequest(BaseModel):
     text: str
-    model_type: str = "scratch_naive_bayes"
+    model_type: str = "bilstm"
 
 class ClassificationResponse(BaseModel):
     category: str
