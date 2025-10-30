@@ -3,6 +3,7 @@
 import pickle
 from ..models.naive_bayes import MultinomialNaiveBayes
 from ..models.sk_learn_naive_bayes import SklearnNaiveBayes
+from ..models.bias_detector import BiasDetector
 from ..utils.text_processing import TextPreprocessor
 import os
 from pathlib import Path
@@ -77,10 +78,34 @@ class ClassifierService:
                 svm_sklearn_data = pickle.load(f)
                 self.models['svm_linear_sklearn'] = svm_sklearn_data
                 print("✅ SVM Linear (Sk_Learn) model loaded with classes:", svm_sklearn_data['model'].classes_)
+        
+        # Load Bias Detection model (optional)
+        self.bias_detector = None
+        try:
+            bias_model_path = models_dir / 'bias_detector_model'
+            print("Checking Bias Model Path",bias_model_path)
+            if bias_model_path.exists() and bias_model_path.is_dir():
+                # Check if the directory contains model files
+                config_file = bias_model_path / 'config.json'
+                if config_file.exists():
+                    self.bias_detector = BiasDetector(str(bias_model_path))
+                    self.models['bias_detector'] = self.bias_detector
+                    print("✅ Bias Detection model loaded")
+                else:
+                    print("ℹ️ Bias detection model directory exists but no config.json found")
+            else:
+                print("ℹ️ Bias detection model not found - bias detection will be unavailable")
+        except ImportError as e:
+            print(f"⚠️ Bias detection dependencies missing: {str(e)}")
+            print("Install with: pip install protobuf torch transformers")
+        except Exception as e:
+            print(f"⚠️ Failed to load bias detection model: {str(e)}")
 
-        if not self.models:
+        # Check if at least one classification model is loaded
+        classification_models = {k: v for k, v in self.models.items() if k != 'bias_detector'}
+        if not classification_models:
             raise RuntimeError(
-                "No trained models found. Please run training scripts first:\n"
+                "No trained classification models found. Please run training scripts first:\n"
                 "1. For scratch implementation: python -m app.models.train_model\n"
                 "2. For scikit-learn implementation: python -m app.models.train_sk_learn_naive_bayes"
             )
@@ -238,6 +263,8 @@ class ClassifierService:
                     "probabilities": prob_dict,
                     "model_type": model_type
                 }
+            
+
                 
         
             # --- Scikit-learn Naive Bayes ---
@@ -254,3 +281,30 @@ class ClassifierService:
         
         except Exception as e:
             raise RuntimeError(f"Error during classification with {model_type}: {str(e)}")
+    
+    def detect_bias(self, text: str):
+        """
+        Detect bias in the given text using the bias detection model.
+        
+        Args:
+            text (str): The text to analyze for bias
+            
+        Returns:
+            dict: Bias detection results including prediction, confidence, and probabilities
+        """
+        if not self.bias_detector:
+            raise ValueError(
+                "Bias detection model not available. "
+                "Please ensure the model is trained and dependencies are installed."
+            )
+        
+        try:
+            result = self.bias_detector.predict_bias(text)
+            print("Bias Detection Result:", result['prediction'], result['confidence'], result['probabilities'])
+            return {
+                "prediction": result['prediction'],
+                # "confidence": result['confidence'],
+                # "probabilities": result['probabilities']
+            }
+        except Exception as e:
+            raise RuntimeError(f"Error during bias detection: {str(e)}")
