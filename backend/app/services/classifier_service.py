@@ -299,6 +299,17 @@ class ClassifierService:
             )
         
         try:
+            #First predict the categories using scratch naive bayes
+            model = self.models['scratch_naive_bayes']
+
+            processed_text = self.preprocessor.preprocess_text(text)
+
+            probs = model.predict_proba(processed_text)
+            label = model.predict(processed_text)
+            confidence = max(probs.values())
+
+            print("Prob & Label", [label, confidence])
+
             result = self.bias_detector.predict_bias(text)
             print("Bias Detection Result:", result['prediction'], result['confidence'], result['probabilities'])
             return {
