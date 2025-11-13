@@ -146,13 +146,25 @@ class BiasDetector:
         # Map head_b prediction to aspect label
         predicted_aspect_label = self.aspect_labels[predicted_class_b]
         
+        combined_aspects = list(zip(self.aspect_labels, probs_head_b))
+    
+    #  Sort the list by probability (item[1]) in descending order
+        sorted_aspects = sorted(combined_aspects, key=lambda item: item[1], reverse=True)
+    
+    # Get the top 10
+        top_10_aspects = sorted_aspects[:10]
+    
+    # Create the final dictionary from the top 10
+        top_10_probs_dict = {label: float(prob) for label, prob in top_10_aspects}
+
         result = {
             'bias_prediction': predicted_bias_label,
             'bias_confidence': float(probs_head_a.max()),
             'bias_probabilities': probs_head_a.tolist(),
             'aspect_prediction': predicted_aspect_label,
             'aspect_confidence': float(probs_head_b.max()),
-            'aspect_probabilities': {label: float(prob) for label, prob in zip(self.aspect_labels, probs_head_b)}
+            #'aspect_probabilities': {label: float(prob) for label, prob in zip(self.aspect_labels, probs_head_b)}
+            'aspect_probabilities' : top_10_probs_dict
         }
         
         return result
