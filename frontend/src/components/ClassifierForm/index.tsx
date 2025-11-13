@@ -2,8 +2,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { ClassificationResponse } from "@/types";
-import { classifyText } from "@/services/api";
+import { ClassificationResponse, BiasResponse } from "@/types";
+import { classifyText, detectBias } from "@/services/api";
 
 // Category color mapping
 const categoryColors: Record<string, string> = {
@@ -18,7 +18,10 @@ const categoryColors: Record<string, string> = {
 export default function ClassifierForm() {
   const [text, setText] = useState("");
   const [modelType, setModelType] = useState("sklearn_naive_bayes");
+  const [mode, setMode] = useState<'classification' | 'bias'>('classification');
+  const [includeAspects, setIncludeAspects] = useState(true);
   const [results, setResults] = useState<Record<string, ClassificationResponse>>({});
+  const [biasResult, setBiasResult] = useState<BiasResponse | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [inProgressModels, setInProgressModels] = useState<string[]>([]);
@@ -38,39 +41,47 @@ export default function ClassifierForm() {
     e.preventDefault();
     setError(null);
     setResults({});
+    setBiasResult(null);
     setInProgressModels([]);
     setJustCompleted([]);
     setIsLoading(true);
 
     try {
-      if (modelType === "all") {
-        setInProgressModels(modelOptions.map((m) => m.label));
-        setIsLoading(false);
-
-        for (const m of modelOptions) {
-          classifyText({ text, model_type: m.value })
-            .then((res) => {
-              setResults((prev) => ({ ...prev, [m.label]: res }));
-              setInProgressModels((prev) => prev.filter((name) => name !== m.label));
-              setJustCompleted((prev) => [...prev, m.label]);
-              setTimeout(() => {
-                setJustCompleted((prev) => prev.filter((name) => name !== m.label));
-              }, 1000); // Highlight for 1s
-            })
-            .catch(() => {
-              setResults((prev) => ({
-                ...prev,
-                [m.label]: { category: "Error", confidence: 0 } as ClassificationResponse,
-              }));
-              setInProgressModels((prev) => prev.filter((name) => name !== m.label));
-            });
-        }
+      if (mode === 'bias') {
+        // Bias detection path
+        const response = await detectBias({ text, with_aspects: includeAspects });
+        setBiasResult(response);
       } else {
-        const response = await classifyText({ text, model_type: modelType });
-        setResults({ [modelType]: response });
+        // Classification path (single or all)
+        if (modelType === "all") {
+          setInProgressModels(modelOptions.map((m) => m.label));
+          setIsLoading(false);
+
+          for (const m of modelOptions) {
+            classifyText({ text, model_type: m.value })
+              .then((res) => {
+                setResults((prev) => ({ ...prev, [m.label]: res }));
+                setInProgressModels((prev) => prev.filter((name) => name !== m.label));
+                setJustCompleted((prev) => [...prev, m.label]);
+                setTimeout(() => {
+                  setJustCompleted((prev) => prev.filter((name) => name !== m.label));
+                }, 1000); // Highlight for 1s
+              })
+              .catch(() => {
+                setResults((prev) => ({
+                  ...prev,
+                  [m.label]: { category: "Error", confidence: 0 } as ClassificationResponse,
+                }));
+                setInProgressModels((prev) => prev.filter((name) => name !== m.label));
+              });
+          }
+        } else {
+          const response = await classifyText({ text, model_type: modelType });
+          setResults({ [modelType]: response });
+        }
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Classification failed");
+      setError(err instanceof Error ? err.message : "Request failed");
     } finally {
       setIsLoading(false);
     }
@@ -81,7 +92,24 @@ export default function ClassifierForm() {
   const progressPercent = (completedModels / totalModels) * 100;
 
   return (
-    <div className="max-w-3xl mx-auto p-4">
+    <div className="max-w-4xl mx-auto p-4">
+      <div className="flex items-center justify-between mb-4">
+        <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">News Classifier & Bias Detector</h2>
+        <div className="inline-flex rounded-md bg-gray-100 dark:bg-gray-700 p-1">
+          <button
+            onClick={() => setMode('classification')}
+            className={`px-3 py-1 rounded-md text-sm font-medium ${mode === 'classification' ? 'bg-white dark:bg-gray-800 shadow' : 'text-gray-600 dark:text-gray-300'}`}
+          >
+            Classification
+          </button>
+          <button
+            onClick={() => setMode('bias')}
+            className={`px-3 py-1 rounded-md text-sm font-medium ${mode === 'bias' ? 'bg-white dark:bg-gray-800 shadow' : 'text-gray-600 dark:text-gray-300'}`}
+          >
+            Bias Detection
+          </button>
+        </div>
+      </div>
       {/* Form */}
       <div className="bg-white dark:bg-gray-800 shadow-md rounded-lg p-6 mb-6">
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -101,25 +129,40 @@ export default function ClassifierForm() {
             />
           </div>
 
-          <div>
-            <label htmlFor="model" className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">
-              Select Model
-            </label>
-            <select
-              id="model"
-              value={modelType}
-              onChange={(e) => setModelType(e.target.value)}
-              className="w-full px-4 py-3 text-gray-900 dark:text-gray-100 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm 
-                focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-base cursor-pointer"
-            >
-              {modelOptions.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-              <option value="all">🔍 Compare All Models</option>
-            </select>
-          </div>
+          {mode === 'classification' ? (
+            <div>
+              <label htmlFor="model" className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">
+                Select Model
+              </label>
+              <select
+                id="model"
+                value={modelType}
+                onChange={(e) => setModelType(e.target.value)}
+                className="w-full px-4 py-3 text-gray-900 dark:text-gray-100 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm 
+                  focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-base cursor-pointer"
+              >
+                {modelOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+                <option value="all">🔍 Compare All Models</option>
+              </select>
+            </div>
+          ) : (
+            <div className="flex items-center justify-between">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">Bias Detection Options</label>
+                <div className="flex items-center space-x-3">
+                  <label className="inline-flex items-center">
+                    <input type="checkbox" checked={includeAspects} onChange={(e) => setIncludeAspects(e.target.checked)} className="form-checkbox h-4 w-4 text-blue-600" />
+                    <span className="ml-2 text-sm text-gray-700 dark:text-gray-200">Include aspects breakdown</span>
+                  </label>
+                </div>
+              </div>
+              <div className="text-sm text-gray-500">Mode: <span className="font-medium text-gray-700 dark:text-gray-200">Bias Detection</span></div>
+            </div>
+          )}
 
           <button
             type="submit"
@@ -167,6 +210,51 @@ export default function ClassifierForm() {
         <div className="mb-6 p-4 bg-red-50 dark:bg-red-900 border-l-4 border-red-500 rounded-md">
           <h3 className="text-sm font-medium text-red-800 dark:text-red-200">Error</h3>
           <div className="mt-1 text-sm text-red-700 dark:text-red-100">{error}</div>
+        </div>
+      )}
+
+      {/* Bias Results */}
+      {mode === 'bias' && biasResult && (
+        <div className="mb-6">
+          <div className="bg-white dark:bg-gray-800 shadow-md rounded-lg p-4">
+            <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-100 mb-2">Bias Detection Result</h3>
+            <p className="mb-2">
+              <span className="inline-block px-2 py-1 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-800 mr-2">
+                {biasResult.prediction}
+              </span>
+              <span className="text-sm text-gray-500">Confidence:</span>
+              <span className="ml-2 font-medium text-gray-700 dark:text-gray-200">{(biasResult.confidence * 100).toFixed(2)}%</span>
+            </p>
+
+            <div className="mt-3">
+              <h4 className="text-sm font-medium text-gray-700 dark:text-gray-200">Probabilities</h4>
+              <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {biasResult.probabilities && biasResult.probabilities.length > 0 ? (
+                  biasResult.probabilities.map((p, idx) => (
+                    <div key={idx} className="text-sm text-gray-600 dark:text-gray-300">
+                      Option {idx + 1}: {(p * 100).toFixed(2)}%
+                    </div>
+                  ))
+                ) : (
+                  <div className="text-sm text-gray-500 italic">No probabilities available</div>
+                )}
+              </div>
+            </div>
+
+            {includeAspects && (
+              <div className="mt-4">
+                <h4 className="text-sm font-medium text-gray-700 dark:text-gray-200">Aspect Analysis</h4>
+                <p className="text-sm text-gray-600 dark:text-gray-300 mt-1">Prediction: <span className="font-medium">{biasResult.aspect_prediction}</span> ({(biasResult.aspect_confidence * 100).toFixed(2)}%)</p>
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  {biasResult.aspect_probabilities && Object.entries(biasResult.aspect_probabilities).map(([k, v]) => (
+                    <div key={k} className="text-sm text-gray-600 dark:text-gray-300">
+                      {k}: {(v * 100).toFixed(2)}%
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       )}
 
