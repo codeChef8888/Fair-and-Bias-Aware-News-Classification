@@ -1,3 +1,5 @@
+--extra-index-url https://download.pytorch.org/whl/cpu
+
 fastapi
 uvicorn[standard]
 pydantic
@@ -9,3 +11,9 @@ kagglehub
 matplotlib
 seaborn
 tqdm
+
+python-multipart
+torch
+transformers
+datasets
+accelerate

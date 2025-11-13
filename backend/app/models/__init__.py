@@ -1,2 +1,4 @@
 from .naive_bayes import MultinomialNaiveBayes
 from .sk_learn_naive_bayes import SklearnNaiveBayes
+from .logistic_regression import LogisticRegressionMultiClass
+from .svm_linear import LinearSvmOvr

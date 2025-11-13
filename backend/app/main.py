@@ -27,6 +27,18 @@ class ClassificationResponse(BaseModel):
     category: str
     confidence: float
 
+class BiasRequest(BaseModel):
+    text: str
+    with_aspects: bool = False
+
+class BiasResponse(BaseModel):
+    prediction: str
+    confidence: float
+    probabilities: list
+    aspect_prediction: str
+    aspect_confidence: float
+    aspect_probabilities: dict
+
 @app.post("/api/classify", response_model=ClassificationResponse)
 async def classify_text(request: TextRequest):
     print(f"Text: {request.text}")
@@ -48,6 +60,25 @@ async def classify_text(request: TextRequest):
             category=result['category'],
             #category=category_name,
             confidence=float(result['confidence'])
+        )
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+@app.post("/api/detect-bias-aspects", response_model=BiasResponse)
+async def detect_bias_aspects(request: BiasRequest):
+    print(f"Analyzing text for bias: {request.text[:100]}...")
+    print(f"Analyzing aspects bias: {request.with_aspects}")
+
+    try:
+        result = classifier_service.detect_bias(text=request.text, with_aspects=True)
+        print(f"Bias detection result: {type(result['prediction'])}")
+        return BiasResponse(
+            prediction=result['prediction'],
+            confidence=float(result['confidence']),
+            probabilities=result['probabilities'],
+            aspect_prediction=result['aspect_prediction'],
+            aspect_confidence=float(result['aspect_confidence']),
+            aspect_probabilities=result['aspect_probabilities']
         )
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))

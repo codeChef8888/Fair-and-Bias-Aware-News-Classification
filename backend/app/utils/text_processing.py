@@ -1,8 +1,16 @@
 import re
+import ssl
 import nltk
 from nltk.tokenize import word_tokenize
 from nltk.corpus import stopwords
 from nltk.stem import WordNetLemmatizer
+
+try:
+    _create_unverified_https_context = ssl._create_unverified_context
+except AttributeError:
+    pass
+else:
+    ssl._create_default_https_context = _create_unverified_https_context
 
 # Download required NLTK data
 try:
@@ -10,8 +18,9 @@ try:
     nltk.data.find('corpora/stopwords')
     nltk.data.find('corpora/wordnet')
 except LookupError:
-    nltk.download('punkt_tab')
     nltk.download('stopwords')
+    nltk.download('punkt_tab')
+    # nltk.download('stopwords')
     nltk.download('wordnet')
     nltk.download('omw-1.4')
 

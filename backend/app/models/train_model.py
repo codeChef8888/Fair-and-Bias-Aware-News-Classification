@@ -19,7 +19,8 @@ def train_and_save_model():
     backend_dir = current_file.parent.parent.parent
     
     # Construct paths
-    dataset_path = backend_dir / 'datasets' / 'combined_news_dataset_V2.csv'
+    dataset_path = backend_dir / 'data' / 'news_dataset_merged.csv'
+    # dataset_path = backend_dir / 'datasets' / 'combined_news_dataset_V2.csv'
     models_dir = backend_dir / 'models'
     
     # Check if dataset exists
@@ -37,13 +38,14 @@ def train_and_save_model():
         raise
     
     # Remove WORLD category if needed
-    df = df[df['category'] != 'WORLD']
+    # df = df[df['category'] != 'WORLD']
     
     # Initialize text preprocessor
     preprocessor = TextPreprocessor()
     
     # Preprocess the text
     print("Preprocessing text data...")
+    df['combined_text'] = ((df['headline'].fillna('').astype(str) * 2) + ' ' + df['short_description'].fillna('').astype(str)).str.strip()
     df['processed_text'] = df['combined_text'].apply(preprocessor.preprocess_text)
     
     # Prepare the data
