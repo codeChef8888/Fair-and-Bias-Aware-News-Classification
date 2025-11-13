@@ -18,8 +18,58 @@ class ClassifierService:
 
         self.models = {}
         self.preprocessor = TextPreprocessor()
+        self.category_aspect_mapping = self._load_aspect_mapping()
         self._load_models()
+
+    def _load_aspect_mapping(self):
+        """
+        Loads the mapping of news categories to their associated bias aspects.
+        """
+        # Your provided mapping
+        mapping_data = """
+        WORLD NEWS,"Nation stereotype, Political, Religious, Perspective, Xenophobia, Geographical, Racial, Selection, Framing, News Media"
+        ENTERTAINMENT,"Body-shaming, Music preference, Personality, Gender identity, Homophobia, Transphobia, Gender discrimination, Lookism, Stereotype, Relationship status"
+        PARENTING,"Family structure, Gender roles, Socioeconomic discrimination, Lifestyle"
+        ARTS & CULTURE,"Hobby, Perspective, Music preference, Stereotype"
+        SCIENCE & TECH,"Confirmation, Health-related, Climate change"
+        SPORTS,"Hobby, Gender discrimination, National stereotype, Ageism"
+        POLITICS,"Political, Socioeconomic discrimination, Racial, Religious, Islamophobia, Xenophobia, Homophobia, Gender discrimination, Transphobia, Framing, Selection, Hate speech, News Media"
+        WEIRD NEWS,"Hate speech, Stereotype, Framing"
+        ENVIRONMENT,"Climate change, Geographical, Socioeconomic discrimination"
+        EDUCATION,"Ableism, Socioeconomic discrimination, Linguistic"
+        CRIME,"Criminal record discrimination, Racial, Socioeconomic discrimination"
+        HEALTH & WELLNESS,"Body-shaming, Ableism, Health-related, Ageism, Lookism"
+        BUSINESS,"Professional, Socioeconomic discrimination, Political, Gender discrimination, Ageism"
+        STYLE & BEAUTY,"Body-shaming, Gender identity, Transphobia, Lookism, Lifestyle"
+        FOOD,"Lifestyle, Socioeconomic discrimination"
+        MEDIA,"News Media, Political, Framing, Selection, Perspective, Hate speech"
+        DIVERSITY,"Racial, Gender identity, Sexual orientation, Transphobia, Homophobia, Socioeconomic discrimination"
+        LIFESTYLE,"Lifestyle, Body-shaming, Family structure, Relationship status, Socioeconomic discrimination"
+        TRAVEL,"Nation stereotype, Xenophobia, Geographical, Perspective"
+        RELIGION,"Religious, Islamophobia, Homophobia, Sexual orientation"
+        RELATIONSHIPS,"Relationship status, Family structure, Gender discrimination, Sexual orientation"
+        """
         
+        mapping = {}
+        lines = [line.strip() for line in mapping_data.strip().split('\n')]
+        
+        for line in lines:
+            try:
+                # Split only on the first comma
+                category, aspects_str = line.split(',', 1)
+                
+                # Clean up category and aspects
+                category = category.strip().upper()
+                aspects_str = aspects_str.strip().strip('"') # Remove surrounding quotes
+                
+                # Split aspects and store them in a set for easy comparison
+                aspects_set = {aspect.strip() for aspect in aspects_str.split(',')}
+                
+                mapping[category] = aspects_set
+            except ValueError as e:
+                print(f"Warning: Could not parse aspect mapping line: {line} - {e}")
+                
+        return mapping    
     # def _load_models(self):
     #     """Load all trained models"""
     #     model_path = 'models/naive_bayes_model.pkl'
@@ -27,6 +77,7 @@ class ClassifierService:
     #         self.models['naive_bayes'] = MultinomialNaiveBayes.load(model_path)
     #     else:
     #         raise RuntimeError("Trained model not found. Please run train_model.py first.")
+
 
     def _load_models(self):
         """Load all trained models"""
@@ -84,12 +135,16 @@ class ClassifierService:
         # Load Bias Detection model (optional)
         self.bias_detector = None
         try:
-            bias_model_path = models_dir / 'bias_detector_model'
-            print("Checking Bias Model Path",bias_model_path)
+            bias_model_path = models_dir / 'final_phase3_extraction_model'
+            print(f"Checking Bias Model Path: {bias_model_path}")
+            print(f"Path exists: {bias_model_path.exists()}")
+            print(f"Is directory: {bias_model_path.is_dir()}")
+            
             if bias_model_path.exists() and bias_model_path.is_dir():
-                # Check if the directory contains model files
                 config_file = bias_model_path / 'config.json'
+                print(f"Config file exists: {config_file.exists()}")
                 if config_file.exists():
+                    print("Loading BiasDetector...")
                     self.bias_detector = BiasDetector(str(bias_model_path))
                     self.models['bias_detector'] = self.bias_detector
                     print("✅ Bias Detection model loaded")
@@ -97,11 +152,10 @@ class ClassifierService:
                     print("ℹ️ Bias detection model directory exists but no config.json found")
             else:
                 print("ℹ️ Bias detection model not found - bias detection will be unavailable")
-        except ImportError as e:
-            print(f"⚠️ Bias detection dependencies missing: {str(e)}")
-            print("Install with: pip install protobuf torch transformers")
         except Exception as e:
             print(f"⚠️ Failed to load bias detection model: {str(e)}")
+            import traceback
+            traceback.print_exc()
 
         
    
@@ -317,16 +371,19 @@ class ClassifierService:
         except Exception as e:
             raise RuntimeError(f"Error during classification with {model_type}: {str(e)}")
     
-    def detect_bias(self, text: str):
+    def detect_bias(self, text: str, with_aspects: bool = False, top_n: int = 3):
         """
         Detect bias in the given text using the bias detection model.
         
         Args:
             text (str): The text to analyze for bias
-            
+            with_aspects (bool): Whether to use the aspect-guided detection mode.
+            top_n (int): The number of top categories to use for finding common aspects.
+
         Returns:
             dict: Bias detection results including prediction, confidence, and probabilities
         """
+        print(f"Bias detector status: {self.bias_detector is not None}")
         if not self.bias_detector:
             raise ValueError(
                 "Bias detection model not available. "
@@ -335,22 +392,79 @@ class ClassifierService:
         
         try:
             #First predict the categories using scratch naive bayes
-            model = self.models['scratch_naive_bayes']
+            # model = self.models['scratch_naive_bayes']
 
-            processed_text = self.preprocessor.preprocess_text(text)
+            # processed_text = self.preprocessor.preprocess_text(text)
 
-            probs = model.predict_proba(processed_text)
-            label = model.predict(processed_text)
-            confidence = max(probs.values())
+            # probs = model.predict_proba(processed_text)
+            # label = model.predict(processed_text)
+            # confidence = max(probs.values())
 
-            print("Prob & Label", [label, confidence])
+            # print("Prob & Label", [label, confidence])
 
-            result = self.bias_detector.predict_bias(text)
-            print("Bias Detection Result:", result['prediction'], result['confidence'], result['probabilities'])
+            # result = self.bias_detector.predict_bias(text)
+            # print("Bias Detection Result:", result['prediction'], result['confidence'], result['probabilities'])
+            # return {
+            #     "prediction": result['prediction'],
+            #     # "confidence": result['confidence'],
+            #     # "probabilities": result['probabilities']
+            # }
+            target_aspects = None
+            
+            if with_aspects:
+                print("With aspects")
+                # --- Aspect-Guided Mode ---
+                
+                # 1. Classify text to get category probabilities
+                # (Using the 'scratch_naive_bayes' model as in your original function)
+                model = self.models.get('scratch_naive_bayes')
+                if not model:
+                    raise ValueError("Scratch Naive Bayes model not found for aspect detection.")
+                
+                processed_text = self.preprocessor.preprocess_text(text)
+                probs = model.predict_proba(processed_text) # This is your {'POLITICS': 0.64, ...} dict
+                #print(f"✅ Classified categories with probabilities: {probs}")
+                # 2. Get Top N categories
+                # Sort probabilities and get the category names of the top N
+                sorted_probs = sorted(probs.items(), key=lambda item: item[1], reverse=True)
+                top_categories = [category.upper() for category, prob in sorted_probs[:top_n]]
+                #print(f"✅ Top {top_n} categories: {top_categories}")
+                # 3. Find common (intersecting) aspects
+                common_aspects = None
+                for category in top_categories:
+                    aspect_set = self.category_aspect_mapping.get(category, set())
+                    if common_aspects is None:
+                        # Initialize with the first category's aspects
+                        common_aspects = aspect_set
+                    else:
+                        # Find the intersection with the next category's aspects
+                        common_aspects = common_aspects.intersection(aspect_set)
+                #print(f"✅ Common aspects among top categories: {common_aspects}")
+                target_aspects = list(common_aspects)
+                
+                # 4. Fallback: If no common aspects, use aspects from the single best category
+                if not target_aspects and top_categories:
+                    top_1_category = top_categories[0]
+                    target_aspects = list(self.category_aspect_mapping.get(top_1_category, set()))
+                print(f"✅ Aspect-guided mode: Using aspects {target_aspects}")
+                
+                # 5. Call bias detector with aspects
+                result = self.bias_detector.predict_bias(text)
+
+            else:
+                # --- Standard Mode (No Aspects) ---
+                print("ℹ️ Standard mode: No aspects used.")
+                result = self.bias_detector.predict_bias(text)
+            
+            # 6. Return results
             return {
-                "prediction": result['prediction'],
-                # "confidence": result['confidence'],
-                # "probabilities": result['probabilities']
+                "prediction": result.get('bias_prediction'),
+                "confidence": result.get('bias_confidence'),
+                "probabilities": result.get('bias_probabilities'),
+                "aspect_prediction": result.get('aspect_prediction'),
+                "aspect_confidence": result.get('aspect_confidence'),
+                "aspect_probabilities": result.get('aspect_probabilities'),
+                "aspects_used": target_aspects if with_aspects else None
             }
         except Exception as e:
             raise RuntimeError(f"Error during bias detection: {str(e)}")
