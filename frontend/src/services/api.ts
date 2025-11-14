@@ -1,4 +1,4 @@
-import { ClassificationRequest, ClassificationResponse } from '@/types';
+import { ClassificationRequest, ClassificationResponse, BiasRequest, BiasResponse } from '@/types';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
@@ -21,6 +21,29 @@ export const classifyText = async (
     return await response.json();
   } catch (error) {
     console.error('Classification error:', error);
+    throw error;
+  }
+};
+
+export const detectBias = async (
+  request: BiasRequest
+): Promise<BiasResponse> => {
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/detect-bias-aspects`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(request),
+    });
+
+    if (!response.ok) {
+      throw new Error('Bias detection failed');
+    }
+
+    return await response.json();
+  } catch (error) {
+    console.error('Bias detection error:', error);
     throw error;
   }
 };
