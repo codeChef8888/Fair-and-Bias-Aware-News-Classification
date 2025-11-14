@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+import TextareaAutosize from 'react-textarea-autosize';
 import { ClassificationResponse, BiasResponse } from "@/types";
 import { classifyText, detectBias } from "@/services/api";
 
-// Import icons
 import {
   ArrowRight,
   Loader2,
@@ -25,7 +25,7 @@ import {
   Search,
 } from "lucide-react";
 
-// Category color and icon mapping
+// (Category styles and other constants remain the same)
 const categoryStyles: Record<string, { color: string; icon: React.ElementType }> = {
   Politics: { color: "bg-red-100 text-red-800", icon: Landmark },
   Business: { color: "bg-green-100 text-green-800", icon: Briefcase },
@@ -47,6 +47,9 @@ export default function ClassifierForm() {
   const [error, setError] = useState<string | null>(null);
   const [inProgressModels, setInProgressModels] = useState<string[]>([]);
   const [justCompleted, setJustCompleted] = useState<string[]>([]);
+  
+  const resultsRef = useRef<HTMLDivElement>(null);
+  const prevIsAnalyzing = useRef(false);
 
   const modelOptions = [
     { value: "scratch_naive_bayes", label: "Naive Bayes (Scratch)", icon: FlaskConical },
@@ -66,10 +69,14 @@ export default function ClassifierForm() {
     setInProgressModels([]);
     setJustCompleted([]);
     
-    // Don't set isLoading to true here if we are comparing all
-    if (modelType !== "all") {
+    // --- FIX #1: START ---
+    // We now check for bias mode explicitly
+    if (mode === 'bias') {
+      setIsLoading(true);
+    } else if (modelType !== "all") {
       setIsLoading(true);
     }
+    // --- FIX #1: END ---
 
     try {
       if (mode === 'bias') {
@@ -87,7 +94,7 @@ export default function ClassifierForm() {
                 setJustCompleted((prev) => [...prev, m.label]);
                 setTimeout(() => {
                   setJustCompleted((prev) => prev.filter((name) => name !== m.label));
-                }, 2000); // Highlight for 2s
+                }, 2000); 
               })
               .catch(() => {
                 setResults((prev) => ({
@@ -106,9 +113,14 @@ export default function ClassifierForm() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "Request failed");
     } finally {
-      if (modelType !== "all") {
+      // --- FIX #2: START ---
+      // We also check for bias mode explicitly here
+      if (mode === 'bias') {
+        setIsLoading(false);
+      } else if (modelType !== "all") {
         setIsLoading(false);
       }
+      // --- FIX #2: END ---
     }
   };
 
@@ -118,6 +130,20 @@ export default function ClassifierForm() {
   
   const isAnalyzing = isLoading || inProgressModels.length > 0;
 
+  // This useEffect should now work correctly for all cases
+  useEffect(() => {
+    if (prevIsAnalyzing.current && !isAnalyzing && resultsRef.current) {
+      if (Object.keys(results).length > 0 || biasResult || error) {
+        resultsRef.current.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+      }
+    }
+    prevIsAnalyzing.current = isAnalyzing;
+  }, [isAnalyzing, results, biasResult, error]);
+
+  // (Helper components ProbabilityBar and ClassificationCard remain the same)
   // Helper component for bar charts
   const ProbabilityBar = ({ label, value, color = "bg-blue-500" }: { label: string, value: number, color?: string }) => (
     <div className="flex items-center gap-3 text-sm">
@@ -238,14 +264,15 @@ export default function ClassifierForm() {
               <label htmlFor="text" className="block text-sm font-medium text-gray-600 dark:text-gray-400 mb-2">
                 Text for Analysis
               </label>
-              <textarea
+              <TextareaAutosize
                 id="text"
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 className="w-full px-4 py-3 text-gray-900 dark:text-gray-100 bg-gray-50 dark:bg-gray-700 border
                   border-gray-300 dark:border-gray-600 rounded-lg shadow-sm text-base
                   focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                rows={5}
+                minRows={5}
+                maxRows={15}
                 placeholder="Paste a news article, headline, or text snippet here..."
                 required
               />
@@ -311,130 +338,133 @@ export default function ClassifierForm() {
             </button>
           </form>
         </div>
-
-        {/* Progress Bar for "All Models" */}
-        {modelType === "all" && inProgressModels.length > 0 && (
-          <div className="bg-white dark:bg-gray-800 shadow-xl rounded-2xl p-6">
-            <div className="flex justify-between items-center mb-2">
-              <p className="text-sm font-medium text-gray-700 dark:text-gray-200">
-                Analysis in progress: {completedModels} of {totalModels} models completed
-              </p>
-              <p className="text-sm font-medium text-blue-600 dark:text-blue-400">
-                {progressPercent.toFixed(0)}%
-              </p>
-            </div>
-            <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2.5">
-              <div
-                className="h-2.5 rounded-full transition-all duration-500"
-                style={{
-                  width: `${progressPercent}%`,
-                  background: "linear-gradient(to right, #3b82f6, #06b6d4)",
-                }}
-              ></div>
-            </div>
-          </div>
-        )}
-
-        {/* Error Display */}
-        {error && (
-          <div className="mb-6 p-4 bg-red-100 dark:bg-red-900/50 border-l-4 border-red-500 rounded-lg shadow-md">
-            <div className="flex items-center">
-              <AlertTriangle className="h-5 w-5 text-red-600 dark:text-red-400 mr-3" />
-              <div>
-                <h3 className="text-sm font-medium text-red-800 dark:text-red-200">Error Occurred</h3>
-                <div className="mt-1 text-sm text-red-700 dark:text-red-300">{error}</div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Bias Results */}
-        {mode === 'bias' && biasResult && (
-          <div className="bg-white dark:bg-gray-800 shadow-2xl rounded-2xl p-6 md:p-8 space-y-6">
-            <h3 className="flex items-center text-2xl font-bold text-gray-800 dark:text-gray-100">
-              <Brain className="h-7 w-7 mr-3 text-indigo-500" />
-              Bias Analysis Result
-            </h3>
-            
-            <div className={`flex items-center gap-4 p-4 rounded-lg ${
-              biasResult.prediction === 'Biased' 
-              ? 'bg-red-100 dark:bg-red-900/50' 
-              : 'bg-green-100 dark:bg-green-900/50'
-            }`}>
-              {biasResult.prediction === 'Biased' ? (
-                <AlertTriangle className="h-10 w-10 text-red-600" />
-              ) : (
-                <CheckCircle className="h-10 w-10 text-green-600" />
-              )}
-              <div>
-                <p className="text-sm text-gray-500 dark:text-gray-400">Prediction</p>
-                <p className={`text-2xl font-bold ${
-                  biasResult.prediction === 'Biased' ? 'text-red-700 dark:text-red-300' : 'text-green-700 dark:text-green-300'
-                }`}>{biasResult.prediction}</p>
-              </div>
-              <div className="ml-auto text-right">
-                <p className="text-sm text-gray-500 dark:text-gray-400">Confidence</p>
-                <p className="text-2xl font-bold text-gray-800 dark:text-gray-100">
-                  {(biasResult.confidence * 100).toFixed(1)}%
+        
+        <div ref={resultsRef} className="space-y-8">
+          {/* Progress Bar for "All Models" */}
+          {modelType === "all" && inProgressModels.length > 0 && (
+            <div className="bg-white dark:bg-gray-800 shadow-xl rounded-2xl p-6">
+              <div className="flex justify-between items-center mb-2">
+                <p className="text-sm font-medium text-gray-700 dark:text-gray-200">
+                  Analysis in progress: {completedModels} of {totalModels} models completed
+                </p>
+                <p className="text-sm font-medium text-blue-600 dark:text-blue-400">
+                  {progressPercent.toFixed(0)}%
                 </p>
               </div>
+              <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2.5">
+                <div
+                  className="h-2.5 rounded-full transition-all duration-500"
+                  style={{
+                    width: `${progressPercent}%`,
+                    background: "linear-gradient(to right, #3b82f6, #06b6d4)",
+                  }}
+                ></div>
+              </div>
             </div>
+          )}
 
-            {biasResult.probabilities && (
-              <div>
-                <h4 className="text-sm font-medium text-gray-600 dark:text-gray-400 mb-3">Probability Distribution</h4>
-                <div className="space-y-3">
-                  <ProbabilityBar label="Not Biased" value={biasResult.probabilities[0]} color="bg-green-500" />
-                  <ProbabilityBar label="Biased" value={biasResult.probabilities[1]} color="bg-red-500" />
+          {/* Error Display */}
+          {error && (
+            <div className="mb-6 p-4 bg-red-100 dark:bg-red-900/50 border-l-4 border-red-500 rounded-lg shadow-md">
+              <div className="flex items-center">
+                <AlertTriangle className="h-5 w-5 text-red-600 dark:text-red-400 mr-3" />
+                <div>
+                  <h3 className="text-sm font-medium text-red-800 dark:text-red-200">Error Occurred</h3>
+                  <div className="mt-1 text-sm text-red-700 dark:text-red-300">{error}</div>
                 </div>
               </div>
-            )}
+            </div>
+          )}
 
-            {includeAspects && biasResult.aspect_prediction && (
-              <div className="pt-6 border-t border-gray-200 dark:border-gray-700">
-                <h4 className="text-lg font-semibold text-gray-700 dark:text-gray-200 mb-3">Aspect-Based Analysis</h4>
-                 <p className="text-sm text-gray-600 dark:text-gray-300 mb-4">
-                  Prediction: <span className="font-medium">{biasResult.aspect_prediction}</span> ({(biasResult.aspect_confidence * 100).toFixed(2)}%)
-                 </p>
-                <div className="space-y-3">
-                  {biasResult.aspect_probabilities && Object.entries(biasResult.aspect_probabilities).map(([k, v]) => (
-                    <ProbabilityBar key={k} label={k} value={v} />
-                  ))}
+          {/* Bias Results */}
+          {mode === 'bias' && biasResult && (
+            <div className="bg-white dark:bg-gray-800 shadow-2xl rounded-2xl p-6 md:p-8 space-y-6">
+              <h3 className="flex items-center text-2xl font-bold text-gray-800 dark:text-gray-100">
+                <Brain className="h-7 w-7 mr-3 text-indigo-500" />
+                Bias Analysis Result
+              </h3>
+              
+              <div className={`flex items-center gap-4 p-4 rounded-lg ${
+                biasResult.prediction === 'Biased' 
+                ? 'bg-red-100 dark:bg-red-900/50' 
+                : 'bg-green-100 dark:bg-green-900/50'
+              }`}>
+                {biasResult.prediction === 'Biased' ? (
+                  <AlertTriangle className="h-10 w-10 text-red-600" />
+                ) : (
+                  <CheckCircle className="h-10 w-10 text-green-600" />
+                )}
+                <div>
+                  <p className="text-sm text-gray-500 dark:text-gray-400">Prediction</p>
+                  <p className={`text-2xl font-bold ${
+                    biasResult.prediction === 'Biased' ? 'text-red-700 dark:text-red-300' : 'text-green-700 dark:text-green-300'
+                  }`}>{biasResult.prediction}</p>
+                </div>
+                <div className="ml-auto text-right">
+                  <p className="text-sm text-gray-500 dark:text-gray-400">Confidence</p>
+                  <p className="text-2xl font-bold text-gray-800 dark:text-gray-100">
+                    {(biasResult.confidence * 100).toFixed(1)}%
+                  </p>
                 </div>
               </div>
-            )}
-          </div>
-        )}
 
-        {/* Classification Results */}
-        {mode === 'classification' && Object.keys(results).length > 0 && (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {modelType === "all"
-              ? modelOptions.map((m) => {
-                  const res = results[m.label];
-                  const isPending = inProgressModels.includes(m.label);
-                  const isNew = justCompleted.includes(m.label);
-                  return (
+              {biasResult.probabilities && (
+                <div>
+                  <h4 className="text-sm font-medium text-gray-600 dark:text-gray-400 mb-3">Probability Distribution</h4>
+                  <div className="space-y-3">
+                    <ProbabilityBar label="Not Biased" value={biasResult.probabilities[0]} color="bg-green-500" />
+                    <ProbabilityBar label="Biased" value={biasResult.probabilities[1]} color="bg-red-500" />
+                  </div>
+                </div>
+              )}
+
+              {includeAspects && biasResult.aspect_prediction && (
+                <div className="pt-6 border-t border-gray-200 dark:border-gray-700">
+                  <h4 className="text-lg font-semibold text-gray-700 dark:text-gray-200 mb-3">Aspect-Based Analysis</h4>
+                  <p className="text-sm text-gray-600 dark:text-gray-300 mb-4">
+                    Prediction: <span className="font-medium">{biasResult.aspect_prediction}</span> ({(biasResult.aspect_confidence * 100).toFixed(2)}%)
+                  </p>
+                  <div className="space-y-3">
+                    {biasResult.aspect_probabilities && Object.entries(biasResult.aspect_probabilities).map(([k, v]) => (
+                      <ProbabilityBar key={k} label={k} value={v} />
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Classification Results */}
+          {mode === 'classification' && Object.keys(results).length > 0 && (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {modelType === "all"
+                ? modelOptions.map((m) => {
+                    const res = results[m.label];
+                    const isPending = inProgressModels.includes(m.label);
+                    const isNew = justCompleted.includes(m.label);
+                    return (
+                      <ClassificationCard
+                        key={m.label}
+                        modelLabel={m.label}
+                        res={res}
+                        isPending={isPending}
+                        isNew={isNew}
+                      />
+                    );
+                  })
+                : Object.entries(results).map(([modelLabel, res]) => (
                     <ClassificationCard
-                      key={m.label}
-                      modelLabel={m.label}
+                      key={modelLabel}
+                      modelLabel={modelLabel}
                       res={res}
-                      isPending={isPending}
-                      isNew={isNew}
+                      isPending={false}
+                      isNew={false}
                     />
-                  );
-                })
-              : Object.entries(results).map(([modelLabel, res]) => (
-                  <ClassificationCard
-                    key={modelLabel}
-                    modelLabel={modelLabel}
-                    res={res}
-                    isPending={false}
-                    isNew={false}
-                  />
-                ))}
-          </div>
-        )}
+                  ))}
+            </div>
+          )}
+        </div>
+
       </div>
     </main>
   );
