@@ -1,0 +1,37 @@
+📌 Custom SVM Model Evaluation Report
+
+Timestamp: 20251116_0429
+
+Validation Accuracy: 0.6404
+Macro F1: 0.5393
+Micro F1: 0.6404
+Top-3 Accuracy: 0.8984
+
+Classification Report:
+                   precision    recall  f1-score   support
+
+   ARTS & CULTURE     0.5729    0.2908    0.3858       784
+         BUSINESS     0.5729    0.4716    0.5173      1550
+            CRIME     0.5552    0.4312    0.4854       712
+        DIVERSITY     0.5848    0.4509    0.5092      3127
+        EDUCATION     0.5286    0.2569    0.3458       432
+    ENTERTAINMENT     0.5575    0.7281    0.6315      4553
+      ENVIRONMENT     0.5335    0.3530    0.4249       813
+             FOOD     0.7336    0.7688    0.7508      1687
+HEALTH & WELLNESS     0.6230    0.7997    0.7004      4928
+        LIFESTYLE     0.5635    0.3929    0.4630      1840
+            MEDIA     0.6085    0.2190    0.3221       589
+        PARENTING     0.6546    0.7003    0.6766      2549
+         POLITICS     0.6841    0.8198    0.7458      7121
+    RELATIONSHIPS     0.8109    0.7542    0.7816      1416
+         RELIGION     0.6360    0.3087    0.4157       515
+   SCIENCE & TECH     0.5804    0.3434    0.4315       862
+           SPORTS     0.6686    0.5744    0.6179      1015
+   STYLE & BEAUTY     0.7182    0.7075    0.7128      2694
+           TRAVEL     0.6859    0.7434    0.7135      1980
+       WEIRD NEWS     0.4478    0.0541    0.0965       555
+       WORLD NEWS     0.6405    0.5595    0.5973      2184
+
+         accuracy                         0.6404     41906
+        macro avg     0.6172    0.5109    0.5393     41906
+     weighted avg     0.6347    0.6404    0.6257     41906

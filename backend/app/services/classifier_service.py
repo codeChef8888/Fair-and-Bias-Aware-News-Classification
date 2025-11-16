@@ -1,6 +1,14 @@
 # backend/app/services/classifier_service.py
 
 import pickle
+
+from sklearn.decomposition import TruncatedSVD
+
+from ..models.svm_linear import LinearSvmOvr
+
+from ..models.logistic_regression import LogisticRegressionMultiClass
+
+from ..preprocessing.text_preprocessor import TextPreprocessors
 from ..models.naive_bayes import MultinomialNaiveBayes
 from ..models.sk_learn_naive_bayes import SklearnNaiveBayes
 from ..models.bias_detector import BiasDetector
@@ -17,9 +25,19 @@ class ClassifierService:
         self.category_names = categories
 
         self.models = {}
+        self.svd = TruncatedSVD()
+        self.svm_svd = TruncatedSVD()
+        # Preprocessor for Naive Bayes
         self.preprocessor = TextPreprocessor()
+
+        # Preprocessor for Logistic/SVM/Sklearn models (TF-IDF based)
+        self.textPreprocessor_logistic = TextPreprocessors()
+        self.textPreprocessor_svm = TextPreprocessors()
+        self.lstm_vectorizer = None
+
         self.category_aspect_mapping = self._load_aspect_mapping()
         self._load_models()
+
 
     def _load_aspect_mapping(self):
         """
@@ -80,10 +98,41 @@ class ClassifierService:
 
 
     def _load_models(self):
+
+        vectorizer_path_logistic = "models/tfidf_vectorizer_logistic.pkl"
+        vectorizer_path_svm = "models/tfidf_vectorizer_svm.pkl"
+        svd_path_logistic = "models/svd_transformer_logistic.pkl"
+        svd_path_svm = "models/svd_transformer_svm.pkl"
+
+        try:
+            if os.path.exists(vectorizer_path_logistic):
+                with open(vectorizer_path_logistic, "rb") as f:
+                    vectorizer = pickle.load(f)
+                self.textPreprocessor_logistic = vectorizer
+                print("✅ Loaded TF-IDF vectorizer from file")
+            if os.path.exists(vectorizer_path_svm):
+                with open(vectorizer_path_svm, "rb") as f:
+                    svm_vectorizer = pickle.load(f)
+                self.textPreprocessor_svm = svm_vectorizer
+                print("✅ Loaded SVM TF-IDF vectorizer from file")
+            if os.path.exists(svd_path_logistic):
+                with open(svd_path_logistic, "rb") as f:
+                    self.svd = pickle.load(f)
+                print("✅ Loaded Logistic SVD transformer from file",self.svd)
+            if( os.path.exists(svd_path_svm)):
+                with open(svd_path_svm, "rb") as f:
+                    self.svm_svd = pickle.load(f)
+                print("✅ Loaded SVM SVD transformer from file")
+            else:
+                print("⚠️ svd_transforme.pkl not found")
+        except Exception as e:
+            print("⚠️ Failed to load TF-IDF preprocessor, using fallback:", e)
+            
         """Load all trained models"""
         # Get the absolute path to the models directory
         base_dir = Path(__file__).parent.parent.parent
         models_dir = base_dir / 'models'
+
         
         # Load scratch implementation
         scratch_model_path = models_dir / 'scratch_naive_bayes_model.pkl'
@@ -100,37 +149,37 @@ class ClassifierService:
             )
         
         # Load Logistic Regression model
-        logistic_regression_model_path = models_dir / 'logistic_regression.pkl'
+        logistic_regression_model_path = models_dir / 'logistic_custom.pkl'
         # Load Logistic Regression
-        if os.path.exists(logistic_regression_model_path):
-            with open(logistic_regression_model_path, 'rb') as f:
-                logistic_data = pickle.load(f)
-                self.models['logistic_regression'] = logistic_data
-                print("✅ Logistic Regression model loaded with classes:", logistic_data['model'].classes_)
+        if logistic_regression_model_path.exists():
+            logistic_model = LogisticRegressionMultiClass.load(str(logistic_regression_model_path))
+            self.models['logistic_regression'] = logistic_model
+            print("✅ Custom Logistic Regression model loaded with classes:", logistic_model.classes_)
         
         # Load Logistic Regression (Sk Learn) model
-        logistic_regression_sklearn_model_path = models_dir / 'logistic_regression_sklearn.pkl'
+        logistic_regression_sklearn_model_path = models_dir / 'logistic_sklearn.pkl'
         if os.path.exists(logistic_regression_sklearn_model_path):
             with open(logistic_regression_sklearn_model_path, 'rb') as f:
                 logistic_sklearn_data = pickle.load(f)
                 self.models['logistic_regression_sklearn'] = logistic_sklearn_data
-                print("✅ Logistic Regression (Sk_Learn) model loaded with classes:", logistic_sklearn_data['model'].classes_)
+                print("✅ Logistic Regression (Sk_Learn) model loaded with classes:", logistic_sklearn_data.classes_)
         
-        # Load SVM Linear model
-        svm_linear_model_path = models_dir / 'svm_linear.pkl'
-        if os.path.exists(svm_linear_model_path):
-            with open(svm_linear_model_path, 'rb') as f:
-                svm_data = pickle.load(f)
-                self.models['svm_linear'] = svm_data
-                print("✅ SVM Linear model loaded with classes:", svm_data['model'].classes_)
-        
-        # Load SVM Linear (Sk_Learn) model
-        svm_linear_sklearn_model_path = models_dir / 'svm_linear_sklearn.pkl'
-        if os.path.exists(svm_linear_sklearn_model_path):
-            with open(svm_linear_sklearn_model_path, 'rb') as f:
-                svm_sklearn_data = pickle.load(f)
-                self.models['svm_linear_sklearn'] = svm_sklearn_data
-                print("✅ SVM Linear (Sk_Learn) model loaded with classes:", svm_sklearn_data['model'].classes_)
+       # Load Custom Linear SVM
+        svm_custom_path = models_dir / "svm_custom.pkl"
+        if svm_custom_path.exists():
+            svm_custom_model = LinearSvmOvr.load(str(svm_custom_path))
+            self.models["svm_linear"] = svm_custom_model
+            print("✅ Custom SVM model loaded with classes:", svm_custom_model.classes_)
+
+
+        # Load sklearn SVM
+        svm_sklearn_path = models_dir / "svm_sklearn.pkl"
+        if svm_sklearn_path.exists():
+            with open(svm_sklearn_path, "rb") as f:
+                svm_sklearn_model = pickle.load(f)
+            self.models["svm_linear_sklearn"] = svm_sklearn_model
+            print("✅ sklearn SVM model loaded with classes:", svm_sklearn_model.classes_)
+
         
         # Load Bias Detection model (optional)
         self.bias_detector = None
@@ -216,6 +265,7 @@ class ClassifierService:
             
         # Preprocess the text
         processed_text = self.preprocessor.preprocess_text(text)
+        textpreprocced = self.textPreprocessor_logistic.transform([text])
         
         model = self.models[model_type]
         
@@ -236,18 +286,20 @@ class ClassifierService:
                 model_data = self.models['svm_linear']  # dict with 'model', 'preprocessor', optional 'svd'
 
                 # Transform text
-                x_vec = model_data['preprocessor'].transform([text])
-
+                x_vec = self.textPreprocessor_svm.transform([text])
                 # Apply SVD if exists
-                if 'svd' in model_data:
-                    x_vec = model_data['svd'].transform(x_vec)
-
+                if self.svm_svd:
+                      x_vec = self.svm_svd.transform(x_vec)
+                # Convert to dense if necessary
+                if hasattr(x_vec, "toarray"):
+                    x_vec = x_vec.toarray()
+                
                 # Predict
-                label = model_data['model'].predict(x_vec)
-                prob_array = model_data['model'].predict_proba(x_vec)[0]
+                label = model_data.predict(x_vec)
+                prob_array = model_data.predict_proba(x_vec)[0]
 
                 # Map classes to probabilities
-                classes = model_data['model'].classes_
+                classes = model_data.classes_
                 prob_dict = {str(cls): float(p) for cls, p in zip(classes, prob_array)}
 
                 # Top category and confidence
@@ -265,18 +317,22 @@ class ClassifierService:
                 model_data = self.models['svm_linear_sklearn']  # dict with 'model', 'preprocessor', optional 'svd'
 
                 # Transform text
-                x_vec = model_data['preprocessor'].transform([text])
-
+                x_vec = self.textPreprocessor_svm.transform([text])
                 # Apply SVD if exists
-                if 'svd' in model_data:
-                    x_vec = model_data['svd'].transform(x_vec)
+                if self.svm_svd:
+                      x_vec = self.svm_svd.transform(x_vec)
+                # Convert to dense if necessary
+                if hasattr(x_vec, "toarray"):
+                    x_vec = x_vec.toarray()
+                
+                
 
                 # Predict
-                label = model_data['model'].predict(x_vec)
-                prob_array = model_data['model'].predict_proba(x_vec)[0]
+                label = model_data.predict(x_vec)
+                prob_array = model_data.predict_proba(x_vec)[0]
 
                 # Map classes to probabilities
-                classes = model_data['model'].classes_
+                classes = model_data.classes_
                 prob_dict = {str(cls): float(p) for cls, p in zip(classes, prob_array)}
 
                 # Top category and confidence
@@ -292,36 +348,48 @@ class ClassifierService:
 
             elif model_type == 'logistic_regression':
                 model_data = self.models['logistic_regression']  # dict with 'model' and 'preprocessor'
-                x_vec = model_data['preprocessor'].transform([text])
-                if model_data.get('svd') is not None:
-                    x_vec = model_data['svd'].transform(x_vec)
-    
-                label = model_data['model'].predict(x_vec)
-                prob_array = model_data['model'].predict_proba(x_vec)[0]
-                classes = model_data['model'].classes_
+                x_vec = self.textPreprocessor_logistic.transform([text])
 
-                prob_dict = {str(cls): float(p) for cls, p in zip(classes, prob_array)}
-                category = str(label[0])
-                confidence = prob_dict.get(category, 0.0)
-                print(prob_dict)
+                if self.svd:
+                    x_vec = self.svd.transform(x_vec)
+                
+                # Convert to dense if necessary
+                if hasattr(x_vec, "toarray"):
+                    x_vec = x_vec.toarray()
+
+                # 2️⃣ Predict
+                model = self.models['logistic_regression']
+                label = model.predict(x_vec)[0]
+                proba_array = model.predict_proba(x_vec)[0]
+
+                # 3️⃣ Map probabilities to class labels
+                classes = model.classes_
+                prob_dict = {str(cls): float(p) for cls, p in zip(classes, proba_array)}
+                confidence = prob_dict.get(str(label), 0.0)
 
                 return {
-                    "category": category,
+                    "category": str(label),
                     "confidence": confidence,
                     "probabilities": prob_dict,
-                    "model_type": model_type
-                }   
+                    "model_type": "logistic_regression"
+                }
             
             elif model_type == 'logistic_regression_sklearn':
                 model_data = self.models['logistic_regression_sklearn']  # dict with 'model' and 'preprocessor'
-                x_vec = model_data['preprocessor'].transform([text])
-                if model_data.get('svd') is not None:
-                    x_vec = model_data['svd'].transform(x_vec)
-    
-                label = model_data['model'].predict(x_vec)
-                prob_array = model_data['model'].predict_proba(x_vec)[0]
-                classes = model_data['model'].classes_
+                x_vec = self.textPreprocessor_logistic.transform([text])
 
+                if self.svd:
+                    x_vec = self.svd.transform(x_vec)
+                
+                # Convert to dense if necessary
+                if hasattr(x_vec, "toarray"):
+                    x_vec = x_vec.toarray()
+
+    
+                label = model_data.predict(x_vec)
+                prob_array = model_data.predict_proba(x_vec)[0]
+
+                classes = model.classes_
                 prob_dict = {str(cls): float(p) for cls, p in zip(classes, prob_array)}
                 category = str(label[0])
                 confidence = prob_dict.get(category, 0.0)

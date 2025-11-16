@@ -1,0 +1,37 @@
+📌 scikit-learn SVM Model Evaluation Report
+
+Timestamp: 20251116_0429
+
+Validation Accuracy: 0.5946
+Macro F1: 0.5388
+Micro F1: 0.5946
+Top-3 Accuracy: 0.8179
+
+Classification Report:
+                   precision    recall  f1-score   support
+
+   ARTS & CULTURE     0.3235    0.5727    0.4134       784
+         BUSINESS     0.4618    0.5619    0.5070      1550
+            CRIME     0.3549    0.6615    0.4620       712
+        DIVERSITY     0.6345    0.4103    0.4983      3127
+        EDUCATION     0.2736    0.6181    0.3793       432
+    ENTERTAINMENT     0.7014    0.4911    0.5777      4553
+      ENVIRONMENT     0.3609    0.5855    0.4465       813
+             FOOD     0.6817    0.7706    0.7234      1687
+HEALTH & WELLNESS     0.7446    0.6183    0.6756      4928
+        LIFESTYLE     0.4747    0.4130    0.4417      1840
+            MEDIA     0.2817    0.5993    0.3833       589
+        PARENTING     0.6454    0.6897    0.6668      2549
+         POLITICS     0.8308    0.6027    0.6986      7121
+    RELATIONSHIPS     0.7335    0.8143    0.7718      1416
+         RELIGION     0.3555    0.6117    0.4497       515
+   SCIENCE & TECH     0.3618    0.5406    0.4335       862
+           SPORTS     0.5007    0.7241    0.5920      1015
+   STYLE & BEAUTY     0.7342    0.6778    0.7049      2694
+           TRAVEL     0.6738    0.7157    0.6941      1980
+       WEIRD NEWS     0.1601    0.3135    0.2119       555
+       WORLD NEWS     0.5854    0.5806    0.5830      2184
+
+         accuracy                         0.5946     41906
+        macro avg     0.5178    0.5987    0.5388     41906
+     weighted avg     0.6432    0.5946    0.6057     41906

@@ -2,5 +2,4 @@ backend/venv/
 frontend/node_modules/
 backend/models/
 .DS_Store
-backend/reports/
 backend/data/

@@ -1,0 +1,36 @@
+Scikit-learn LogisticRegression (OVR) Evaluation
+Timestamp: 20251115_2320
+
+Accuracy: 0.5903
+Macro F1: 0.5321
+Micro F1: 0.5903
+Top-3 Accuracy: 0.8182
+
+Classification Report:
+                   precision    recall  f1-score   support
+
+   ARTS & CULTURE     0.3113    0.5293    0.3921       784
+         BUSINESS     0.4528    0.5658    0.5030      1550
+            CRIME     0.3359    0.6756    0.4487       712
+        DIVERSITY     0.6204    0.4004    0.4867      3127
+        EDUCATION     0.2908    0.6435    0.4006       432
+    ENTERTAINMENT     0.7108    0.5192    0.6001      4553
+      ENVIRONMENT     0.3577    0.5351    0.4288       813
+             FOOD     0.6575    0.7694    0.7091      1687
+HEALTH & WELLNESS     0.7402    0.6266    0.6787      4928
+        LIFESTYLE     0.5021    0.3935    0.4412      1840
+            MEDIA     0.2628    0.5942    0.3644       589
+        PARENTING     0.6351    0.6795    0.6566      2549
+         POLITICS     0.8374    0.5946    0.6954      7121
+    RELATIONSHIPS     0.7183    0.7853    0.7503      1416
+         RELIGION     0.3528    0.5864    0.4406       515
+   SCIENCE & TECH     0.3604    0.5255    0.4276       862
+           SPORTS     0.4726    0.6798    0.5576      1015
+   STYLE & BEAUTY     0.7300    0.6845    0.7065      2694
+           TRAVEL     0.6767    0.6955    0.6859      1980
+       WEIRD NEWS     0.1612    0.3550    0.2217       555
+       WORLD NEWS     0.5939    0.5659    0.5796      2184
+
+         accuracy                         0.5903     41906
+        macro avg     0.5134    0.5907    0.5321     41906
+     weighted avg     0.6414    0.5903    0.6025     41906
