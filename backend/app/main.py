@@ -42,11 +42,10 @@ class BiasResponse(BaseModel):
     aspect_probabilities: dict
 
 class WeightedBiasResponse(BaseModel):
-    bias_prediction: str
-    bias_confidence: float
-    bias_probabilities: dict
+    prediction: str
+    confidence: float
+    probabilities: list
     aspect_prediction: str
-    aspect_description: str
     aspect_confidence: float
     aspect_probabilities: dict
     model_type: str

@@ -46,29 +46,42 @@ class WeightedClassifierService:
             text: Input text to classify
             
         Returns:
-            Dictionary with bias and aspect predictions
+            Dictionary with bias and aspect predictions in UI-compatible format
         """
         if not self.weighted_bias_detector:
             return {
                 'error': 'Weighted bias detector not available',
-                'bias_prediction': 'Unknown',
+                'prediction': 'Unknown',
                 'aspect_prediction': 'Unknown'
             }
         
         try:
             result = self.weighted_bias_detector.predict(text)
             
-            # Add model type identifier
-            result['model_type'] = 'weighted_multi_head'
-            result['model_version'] = 'phase3_weighted'
+            # Convert bias probabilities from dict to list format for UI compatibility
+            bias_probs_list = [
+                result['bias_probabilities']['Neutral'],
+                result['bias_probabilities']['Slightly Biased'], 
+                result['bias_probabilities']['Highly Biased']
+            ]
             
-            return result
+            # Return in UI-compatible format
+            return {
+                'prediction': result['bias_prediction'],
+                'confidence': result['bias_confidence'],
+                'probabilities': bias_probs_list,
+                'aspect_prediction': result['aspect_prediction'],
+                'aspect_confidence': result['aspect_confidence'],
+                'aspect_probabilities': result['aspect_probabilities'],
+                'model_type': 'weighted_multi_head',
+                'model_version': 'phase3_weighted'
+            }
             
         except Exception as e:
             logger.error(f"Error in weighted bias classification: {e}")
             return {
                 'error': f'Classification failed: {str(e)}',
-                'bias_prediction': 'Unknown',
+                'prediction': 'Unknown',
                 'aspect_prediction': 'Unknown'
             }
     
