@@ -29,7 +29,7 @@ export const detectBias = async (
   request: BiasRequest
 ): Promise<BiasResponse> => {
   try {
-    const response = await fetch(`${API_BASE_URL}/api/detect-bias-aspects`, {
+    const response = await fetch(`${API_BASE_URL}/api/detect-bias-weighted`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
