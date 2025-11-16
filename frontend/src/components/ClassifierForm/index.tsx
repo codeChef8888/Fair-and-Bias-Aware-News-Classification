@@ -412,8 +412,24 @@ export default function ClassifierForm() {
                 <div>
                   <h4 className="text-sm font-medium text-gray-600 dark:text-gray-400 mb-3">Probability Distribution</h4>
                   <div className="space-y-3">
-                    <ProbabilityBar label="Not Biased" value={biasResult.probabilities[0]} color="bg-green-500" />
-                    <ProbabilityBar label="Biased" value={biasResult.probabilities[1]} color="bg-red-500" />
+                    {typeof biasResult.probabilities === 'object' && !Array.isArray(biasResult.probabilities) ? (
+                      // Handle dict format with bias labels as keys
+                      Object.entries(biasResult.probabilities).map(([label, value]) => (
+                        <ProbabilityBar 
+                          key={label} 
+                          label={label} 
+                          value={value as number} 
+                          color={label === 'Neutral' ? 'bg-green-500' : label === 'Slightly Biased' ? 'bg-yellow-500' : 'bg-red-500'} 
+                        />
+                      ))
+                    ) : (
+                      // Handle array format (fallback)
+                      <>
+                        <ProbabilityBar label="Neutral" value={biasResult.probabilities[0]} color="bg-green-500" />
+                        <ProbabilityBar label="Slightly Biased" value={biasResult.probabilities[1]} color="bg-yellow-500" />
+                        <ProbabilityBar label="Highly Biased" value={biasResult.probabilities[2]} color="bg-red-500" />
+                      </>
+                    )}
                   </div>
                 </div>
               )}
