@@ -58,18 +58,11 @@ class WeightedClassifierService:
         try:
             result = self.weighted_bias_detector.predict(text)
             
-            # Convert bias probabilities from dict to list format for UI compatibility
-            bias_probs_list = [
-                result['bias_probabilities']['Neutral'],
-                result['bias_probabilities']['Slightly Biased'], 
-                result['bias_probabilities']['Highly Biased']
-            ]
-            
-            # Return in UI-compatible format
+            # Return in UI-compatible format with key-value probabilities
             return {
                 'prediction': result['bias_prediction'],
                 'confidence': result['bias_confidence'],
-                'probabilities': bias_probs_list,
+                'probabilities': result['bias_probabilities'],
                 'aspect_prediction': result['aspect_prediction'],
                 'aspect_confidence': result['aspect_confidence'],
                 'aspect_probabilities': result['aspect_probabilities'],
